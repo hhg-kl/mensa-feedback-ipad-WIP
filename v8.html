@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mensa · Heute</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:       #F5F2EE;
+            --surface:  #FDFCFB;
+            --border:   #E8E3DC;
+            --text:     #1C1917;
+            --muted:    #78716C;
+            --disabled: #C4BDB5;
+            --accent:   #C2410C;
+            --accent-lt:#FFF1EC;
+            --green:    #15803D;
+            --green-lt: #F0FDF4;
+            --amber:    #D97706;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        /* ─── HEADER ─────────────────────────────── */
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        .header-left { display: flex; flex-direction: column; gap: 2px; }
+        .header-title {
+            font-family: 'Lora', serif;
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+        .header-date {
+            font-size: 13px;
+            color: var(--muted);
+            font-weight: 400;
+            letter-spacing: 0.2px;
+        }
+        .refresh-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--text);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 9px 16px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity .15s;
+        }
+        .refresh-btn:active { opacity: .7; }
+        .refresh-icon { font-size: 15px; display: inline-block; transition: transform .4s; }
+        .refresh-btn.loading .refresh-icon { animation: spin .7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ─── MAIN ───────────────────────────────── */
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 28px 32px;
+            overscroll-behavior: contain;
+        }
+        main::-webkit-scrollbar { width: 5px; }
+        main::-webkit-scrollbar-track { background: transparent; }
+        main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        /* ─── STATE MESSAGES ─────────────────────── */
+        .state-msg {
+            text-align: center;
+            margin-top: 80px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+        .state-msg .icon { font-size: 36px; }
+        .state-msg p { font-size: 16px; color: var(--muted); line-height: 1.5; }
+        .state-msg.error p { color: #DC2626; }
+        .state-msg .retry-btn {
+            margin-top: 8px;
+            background: var(--text);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 22px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        /* ─── TIME SECTION ───────────────────────── */
+        .time-section { margin-bottom: 32px; }
+        .time-section:last-child { margin-bottom: 0; }
+        .time-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+        .time-section.past .time-label { color: var(--disabled); }
+        .time-label-text { white-space: nowrap; }
+        .now-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            border-radius: 100px;
+            background: var(--green);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+        }
+        .past-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            border-radius: 100px;
+            background: var(--bg);
+            color: var(--disabled);
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: .3px;
+            border: 1px solid var(--border);
+        }
+
+        /* ─── MEAL CARDS ─────────────────────────── */
+        .meals-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 10px;
+        }
+        .meal-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: transform .12s;
+            animation: fadeUp .25s ease both;
+        }
+        .no-animate .meal-card { animation: none !important; }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .meal-card:nth-child(1) { animation-delay: .04s; }
+        .meal-card:nth-child(2) { animation-delay: .08s; }
+        .meal-card:nth-child(3) { animation-delay: .12s; }
+        .meal-card:nth-child(4) { animation-delay: .16s; }
+        .meal-card:not(.disabled):not(.expired):active { transform: translateY(1px); }
+        .meal-card.disabled, .meal-card.expired {
+            opacity: .45;
+        }
+        .meal-info { flex: 1; }
+        .meal-name {
+            font-family: 'Lora', serif;
+            font-size: 18px;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+        .meal-desc {
+            font-size: 13px;
+            color: var(--muted);
+            font-weight: 400;
+            line-height: 1.5;
+        }
+        .rate-btn {
+            width: 100%;
+            background: var(--accent-lt);
+            color: var(--accent);
+            border: 1px solid rgba(194,65,12,.12);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .12s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .rate-btn:active { background: #FFE5D9; }
+        .card-tag {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--disabled);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 14px;
+            text-align: center;
+        }
+
+        /* ─── POPOVER OVERLAY ────────────────────── */
+        #overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,10,5,.4);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            z-index: 100;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s;
+            padding-bottom: env(safe-area-inset-bottom, 0);
+        }
+        #overlay.open { opacity: 1; pointer-events: all; }
+        #overlay.open .popover { transform: translateY(0); }
+
+        /* ─── POPOVER SHEET ──────────────────────── */
+        .popover {
+            background: var(--surface);
+            border-radius: 20px 20px 0 0;
+            width: 100%;
+            max-width: 640px;
+            padding: 0 0 28px;
+            box-shadow: 0 -4px 32px rgba(0,0,0,.12);
+            transform: translateY(100%);
+            transition: transform .28s cubic-bezier(.32,1,.6,1);
+            max-height: 90dvh;
+            overflow-y: auto;
+        }
+        .popover-handle {
+            width: 32px; height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin: 12px auto 0;
+        }
+        .popover-header {
+            padding: 18px 24px 0;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+        }
+        .popover-title-wrap { flex: 1; }
+        .popover-label {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+        .popover-meal-name {
+            font-family: 'Lora', serif;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text);
+            line-height: 1.3;
+        }
+        .close-btn {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 50%;
+            width: 34px; height: 34px;
+            font-size: 16px;
+            cursor: pointer;
+            color: var(--muted);
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+            transition: background .12s;
+        }
+        .close-btn:active { background: var(--border); }
+        .popover-divider {
+            height: 1px;
+            background: var(--border);
+            margin: 18px 24px;
+        }
+        .popover-body { padding: 0 24px; }
+
+        /* ─── SCORE SECTION ──────────────────────── */
+        .section-label {
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+        .score-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .score-btn {
+            flex: 1;
+            height: 52px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg);
+            font-family: 'Lora', serif;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--muted);
+            cursor: pointer;
+            transition: all .12s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .score-btn:active { transform: scale(.94); }
+        .score-btn.selected {
+            color: #fff;
+            border-color: transparent;
+        }
+        .grade-display {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 24px;
+            height: 24px;
+            animation: fadeIn .2s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .grade-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .grade-text {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        /* ─── TOGGLE GRID ────────────────────────── */
+        .toggle-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+        .toggle-item {
+            background: var(--bg);
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+            transition: border-color .15s, background .15s, transform .1s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .toggle-item:active { transform: scale(.97); }
+        .toggle-item.checked {
+            border-color: var(--green);
+            background: var(--green-lt);
+        }
+        .toggle-item.checked .toggle-text { color: var(--green); }
+        .toggle-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text);
+            transition: color .15s;
+        }
+        .toggle-icon {
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            border: 1.5px solid var(--border);
+            background: var(--surface);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+            transition: all .15s;
+        }
+        .toggle-item.checked .toggle-icon {
+            background: var(--green);
+            border-color: var(--green);
+            color: #fff;
+        }
+        .toggle-item input { display: none; }
+
+        /* ─── SUBMIT BUTTON ──────────────────────── */
+        .submit-btn {
+            width: 100%;
+            background: var(--border);
+            color: var(--disabled);
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: default;
+            transition: background .2s, color .2s;
+            letter-spacing: .2px;
+        }
+        .submit-btn.ready {
+            background: var(--accent);
+            color: #fff;
+            cursor: pointer;
+        }
+        .submit-btn.ready:active { opacity: .8; }
+        .submit-btn.sending {
+            opacity: .6;
+            cursor: default;
+        }
+
+        /* ─── TOAST ──────────────────────────────── */
+        #toast {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-6px);
+            background: var(--text);
+            color: #fff;
+            padding: 12px 22px;
+            border-radius: 100px;
+            font-size: 14px;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 200;
+            transition: opacity .2s, transform .2s;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* ─── SKELETON ───────────────────────────── */
+        .skeleton {
+            background: linear-gradient(90deg, var(--border) 25%, #EDE8E1 50%, var(--border) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite;
+            border-radius: 6px;
+        }
+        @keyframes shimmer { to { background-position: -200% 0; } }
+
+        /* ─── EDGE CASE BANNER ───────────────────── */
+        .time-banner {
+            text-align: center;
+            padding: 20px;
+            margin-bottom: 28px;
+            font-size: 14px;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-left">
+            <h1 class="header-title">Mensa</h1>
+            <span class="header-date" id="header-date">Wird geladen…</span>
+        </div>
+        <button class="refresh-btn" id="refresh-btn" onclick="loadMeals()">
+            <span class="refresh-icon">↻</span> Aktualisieren
+        </button>
+    </header>
+
+    <main id="main-content">
+        <div id="loading-state" class="state-msg">
+            <div class="icon">🍽</div>
+            <p>Speiseplan wird geladen…</p>
+        </div>
+        <div id="error-state" class="state-msg error" style="display:none">
+            <div class="icon">⚠️</div>
+            <p>Gerichte konnten nicht geladen werden.</p>
+            <button class="retry-btn" onclick="loadMeals()">Erneut versuchen</button>
+        </div>
+        <div id="meals-container" style="display:none"></div>
+    </main>
+
+    <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="popover-meal-name">
+        <div class="popover" id="popover">
+            <div class="popover-handle"></div>
+            <div class="popover-header">
+                <div class="popover-title-wrap">
+                    <div class="popover-label">Bewertung abgeben</div>
+                    <div class="popover-meal-name" id="popover-meal-name">–</div>
+                </div>
+                <button class="close-btn" onclick="closeModal()" aria-label="Schließen">✕</button>
+            </div>
+            <div class="popover-divider"></div>
+            <div class="popover-body">
+                <div class="section-label">Note</div>
+                <div class="score-row" id="score-row"></div>
+                <div class="grade-display" id="grade-display" style="display:none">
+                    <span class="grade-dot" id="grade-dot"></span>
+                    <span class="grade-text" id="grade-text"></span>
+                </div>
+
+                <div class="section-label">Eigenschaften</div>
+                <div class="toggle-grid">
+                    <label class="toggle-item" id="t-gewuerzt">
+                        <input type="checkbox" id="gewuerzt">
+                        <span class="toggle-text">Gut gewürzt</span>
+                        <span class="toggle-icon">✓</span>
+                    </label>
+                    <label class="toggle-item" id="t-versalzen">
+                        <input type="checkbox" id="versalzen">
+                        <span class="toggle-text">Versalzen</span>
+                        <span class="toggle-icon">✓</span>
+                    </label>
+                    <label class="toggle-item" id="t-warm">
+                        <input type="checkbox" id="warm">
+                        <span class="toggle-text">Warm genug</span>
+                        <span class="toggle-icon">✓</span>
+                    </label>
+                    <label class="toggle-item" id="t-portion">
+                        <input type="checkbox" id="portion">
+                        <span class="toggle-text">Gute Portion</span>
+                        <span class="toggle-icon">✓</span>
+                    </label>
+                </div>
+
+                <button class="submit-btn" id="submit-btn" onclick="submitRating()">
+                    Bewertung absenden
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast">✓&nbsp; Danke für dein Feedback!</div>
+
+    <script>
+        const API_BASE = 'https://hhgmensatest.schulchat-rlp.de/proxy.php?path=';
+
+        /* ── Time slot configuration (Europe/Berlin) ── */
+        const TIME_CONFIG = {
+            1: { label: 'Frühstück',  icon: '☀️', start: 6*60+55,  end: 7*60+55  },
+            2: { label: 'Mittagessen', icon: '🍽', start: 11*60+20, end: 14*60+50 },
+            3: { label: 'Abendessen', icon: '🌙', start: 17*60+55, end: 22*60    },
+            4: { label: 'Snack',      icon: '🫐', noTime: true },
+        };
+
+        const GRADE_LABELS = {
+            1: 'Sehr gut', 2: 'Gut', 3: 'Befriedigend',
+            4: 'Ausreichend', 5: 'Mangelhaft', 6: 'Ungenügend'
+        };
+        const GRADE_COLORS = {
+            1: '#15803D', 2: '#16A34A', 3: '#D97706',
+            4: '#EA580C', 5: '#DC2626', 6: '#B91C1C'
+        };
+
+        let selectedPoints = null;
+        let activeMealId = null;
+        let currentMeals = [];
+        let mealNames = {};
+
+        /* ── Berlin time helpers ───────────────────────────────── */
+        function getBerlinMinutes() {
+            const now = new Date();
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Europe/Berlin',
+                hour: 'numeric', minute: 'numeric', hour12: false
+            }).formatToParts(now);
+            const h = parseInt(parts.find(p => p.type === 'hour').value);
+            const m = parseInt(parts.find(p => p.type === 'minute').value);
+            return h * 60 + m;
+        }
+
+        function getTimeSlotStatus(timeId) {
+            const cfg = TIME_CONFIG[timeId];
+            if (!cfg || cfg.noTime) return 'upcoming';
+            const mins = getBerlinMinutes();
+            if (mins >= cfg.start && mins <= cfg.end) return 'active';
+            if (mins > cfg.end) return 'past';
+            return 'upcoming';
+        }
+
+        function fmtTime(totalMins) {
+            const h = Math.floor(totalMins / 60);
+            const m = totalMins % 60;
+            return `${h}:${String(m).padStart(2, '0')}`;
+        }
+
+        function buildTimeLabelHTML(timeId) {
+            const cfg = TIME_CONFIG[timeId];
+            if (!cfg) return '';
+            const status = getTimeSlotStatus(timeId);
+            let text = `${cfg.icon} ${cfg.label}`;
+
+            if (!cfg.noTime) {
+                text += ` · ${fmtTime(cfg.start)} – ${fmtTime(cfg.end)}`;
+            }
+
+            if (status === 'active') {
+                return `<span class="time-label-text">${text}</span><span class="now-badge">Jetzt</span>`;
+            } else if (status === 'past') {
+                return `<span class="time-label-text">${text}</span><span class="past-badge">Abgelaufen</span>`;
+            } else {
+                if (!cfg.noTime) text += ` · ab ${fmtTime(cfg.start)}`;
+                return `<span class="time-label-text">${text}</span>`;
+            }
+        }
+
+        /* ── Header date ────────────────────────────────────────── */
+        function setHeaderDate() {
+            const now = new Date();
+            const fmt = new Intl.DateTimeFormat('de-DE', {
+                timeZone: 'Europe/Berlin',
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            }).format(now);
+            document.getElementById('header-date').textContent = fmt;
+        }
+
+        /* ── Skeleton loader ────────────────────────────────────── */
+        function showSkeletons() {
+            const c = document.getElementById('meals-container');
+            c.style.display = 'block';
+            c.innerHTML = `
+                <div class="time-section">
+                    <div class="time-label" style="visibility:hidden">…</div>
+                    <div class="meals-grid">
+                        ${[1,2].map(() => `
+                            <div class="meal-card" style="gap:8px">
+                                <div class="skeleton" style="height:18px;width:50%"></div>
+                                <div class="skeleton" style="height:13px;width:75%"></div>
+                                <div class="skeleton" style="height:38px;border-radius:10px;margin-top:2px"></div>
+                            </div>`).join('')}
+                    </div>
+                </div>`;
+        }
+
+        /* ── Load meals ─────────────────────────────────────────── */
+        async function loadMeals() {
+            const btn = document.getElementById('refresh-btn');
+            btn.classList.add('loading');
+            document.getElementById('error-state').style.display = 'none';
+            document.getElementById('loading-state').style.display = 'none';
+            document.getElementById('meals-container').classList.remove('no-animate');
+            showSkeletons();
+
+            try {
+                const res = await fetch(`${API_BASE}/mensa/today`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!res.ok) throw new Error();
+                const meals = await res.json();
+                currentMeals = meals;
+                mealNames = {};
+                meals.forEach(m => { mealNames[m.id] = m.name || `Gericht #${m.id}`; });
+                renderMeals(meals, false);
+            } catch {
+                document.getElementById('meals-container').style.display = 'none';
+                document.getElementById('error-state').style.display = 'flex';
+            } finally {
+                btn.classList.remove('loading');
+            }
+        }
+
+        /* ── Render meals ───────────────────────────────────────── */
+        function renderMeals(meals, silent) {
+            const container = document.getElementById('meals-container');
+            container.innerHTML = '';
+
+            if (silent) container.classList.add('no-animate');
+            else container.classList.remove('no-animate');
+
+            if (!meals.length) {
+                container.innerHTML = `<div class="state-msg"><div class="icon">🍽</div><p>Heute gibt es keine Gerichte.</p></div>`;
+                container.style.display = 'block';
+                return;
+            }
+
+            // Group by time_id
+            const groups = {};
+            meals.forEach(m => {
+                const tid = m.time_id;
+                if (!groups[tid]) groups[tid] = [];
+                groups[tid].push(m);
+            });
+
+            const tids = Object.keys(groups).map(Number);
+
+            // Sort: active → upcoming → past, then chronologically within
+            const order = { active: 0, upcoming: 1, past: 2 };
+            tids.sort((a, b) => {
+                const sa = order[getTimeSlotStatus(a)];
+                const sb = order[getTimeSlotStatus(b)];
+                if (sa !== sb) return sa - sb;
+                return a - b;
+            });
+
+            // Edge case: check if all are past
+            const allPast = tids.every(t => getTimeSlotStatus(t) === 'past');
+            if (allPast) {
+                const banner = document.createElement('div');
+                banner.className = 'time-banner';
+                banner.textContent = 'Alle Ausgaben für heute sind abgeschlossen.';
+                container.appendChild(banner);
+            }
+
+            // Check if none are active or upcoming (and not all past → before first)
+            const hasActiveOrUpcoming = tids.some(t => {
+                const s = getTimeSlotStatus(t);
+                return s === 'active' || s === 'upcoming';
+            });
+            const firstTimed = tids.filter(t => TIME_CONFIG[t] && !TIME_CONFIG[t].noTime).sort((a,b) => a - b);
+            if (!hasActiveOrUpcoming && !allPast && firstTimed.length) {
+                const first = TIME_CONFIG[firstTimed[0]];
+                const banner = document.createElement('div');
+                banner.className = 'time-banner';
+                banner.textContent = `Die nächste Ausgabe (${first.label}) beginnt um ${fmtTime(first.start)} Uhr.`;
+                container.appendChild(banner);
+            }
+
+            tids.forEach(tid => {
+                const status = getTimeSlotStatus(tid);
+                const section = document.createElement('div');
+                section.className = `time-section${status === 'past' ? ' past' : ''}`;
+
+                const label = document.createElement('div');
+                label.className = 'time-label';
+                label.innerHTML = buildTimeLabelHTML(tid);
+                section.appendChild(label);
+
+                const grid = document.createElement('div');
+                grid.className = 'meals-grid';
+
+                groups[tid].forEach(meal => {
+                    const name = mealNames[meal.id];
+                    const desc = meal.description || '';
+                    const card = document.createElement('div');
+
+                    const isExpired = status === 'past';
+                    const isDisabled = TIME_CONFIG[tid]?.noTime;
+                    card.className = `meal-card${isExpired ? ' expired' : ''}${isDisabled ? ' disabled' : ''}`;
+
+                    let actionHTML;
+                    if (isExpired) {
+                        actionHTML = `<div class="card-tag">Abgelaufen</div>`;
+                    } else if (isDisabled) {
+                        actionHTML = `<div class="card-tag">Nicht bewertbar</div>`;
+                    } else {
+                        actionHTML = `<button class="rate-btn" data-meal-id="${meal.id}">
+                            <span>★</span> Bewerten
+                        </button>`;
+                    }
+
+                    card.innerHTML = `
+                        <div class="meal-info">
+                            <div class="meal-name">${escHtml(name)}</div>
+                            ${desc ? `<div class="meal-desc">${escHtml(desc)}</div>` : ''}
+                        </div>
+                        ${actionHTML}`;
+                    grid.appendChild(card);
+                });
+
+                section.appendChild(grid);
+                container.appendChild(section);
+            });
+
+            container.style.display = 'block';
+        }
+
+        // Event delegation for rate buttons
+        document.getElementById('meals-container').addEventListener('click', e => {
+            const btn = e.target.closest('.rate-btn');
+            if (btn) {
+                const id = btn.dataset.mealId;
+                openModal(id, mealNames[id] || '–');
+            }
+        });
+
+        /* ── Modal ──────────────────────────────────────────────── */
+        function openModal(mealId, mealName) {
+            activeMealId = mealId;
+            selectedPoints = null;
+            document.getElementById('popover-meal-name').textContent = mealName;
+
+            // Reset toggles
+            ['gewuerzt','versalzen','warm','portion'].forEach(id => {
+                document.getElementById(id).checked = false;
+                document.getElementById(`t-${id}`).classList.remove('checked');
+            });
+
+            // Build score buttons
+            const row = document.getElementById('score-row');
+            row.innerHTML = '';
+            for (let i = 1; i <= 6; i++) {
+                const b = document.createElement('button');
+                b.className = 'score-btn';
+                b.type = 'button';
+                b.textContent = i;
+                b.dataset.score = i;
+                row.appendChild(b);
+            }
+
+            // Hide grade display
+            document.getElementById('grade-display').style.display = 'none';
+
+            updateSubmitState();
+
+            const overlay = document.getElementById('overlay');
+            overlay.classList.add('open');
+        }
+
+        function closeModal() {
+            document.getElementById('overlay').classList.remove('open');
+        }
+
+        // Score row delegation
+        document.getElementById('score-row').addEventListener('click', e => {
+            const btn = e.target.closest('.score-btn');
+            if (!btn) return;
+            pickScore(parseInt(btn.dataset.score));
+        });
+
+        document.getElementById('overlay').addEventListener('click', e => {
+            if (e.target === document.getElementById('overlay')) closeModal();
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        function pickScore(val) {
+            selectedPoints = val;
+            const color = GRADE_COLORS[val];
+            const label = GRADE_LABELS[val];
+
+            document.querySelectorAll('.score-btn').forEach(b => {
+                const v = parseInt(b.dataset.score);
+                if (v === val) {
+                    b.classList.add('selected');
+                    b.style.background = color;
+                    b.style.borderColor = color;
+                } else {
+                    b.classList.remove('selected');
+                    b.style.background = '';
+                    b.style.borderColor = '';
+                }
+            });
+
+            // Show grade label
+            const display = document.getElementById('grade-display');
+            display.style.display = 'flex';
+            // Force re-animation
+            display.style.animation = 'none';
+            display.offsetHeight; // reflow
+            display.style.animation = '';
+            document.getElementById('grade-dot').style.background = color;
+            const textEl = document.getElementById('grade-text');
+            textEl.textContent = label;
+            textEl.style.color = color;
+
+            updateSubmitState();
+        }
+
+        // Toggle interactivity
+        document.querySelectorAll('.toggle-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const cb = item.querySelector('input[type=checkbox]');
+                cb.checked = !cb.checked;
+                item.classList.toggle('checked', cb.checked);
+            });
+        });
+
+        function updateSubmitState() {
+            const btn = document.getElementById('submit-btn');
+            if (selectedPoints) {
+                btn.classList.add('ready');
+                btn.classList.remove('sending');
+                btn.disabled = false;
+                btn.textContent = 'Bewertung absenden';
+            } else {
+                btn.classList.remove('ready');
+                btn.disabled = true;
+                btn.textContent = 'Bewertung absenden';
+            }
+        }
+
+        /* ── Submit ─────────────────────────────────────────────── */
+        async function submitRating() {
+            if (!selectedPoints) return;
+
+            const btn = document.getElementById('submit-btn');
+            btn.classList.add('sending');
+            btn.classList.remove('ready');
+            btn.textContent = 'Wird gesendet…';
+
+            const payload = {
+                meal_id: activeMealId,
+                points: selectedPoints,
+                gewuerzt: document.getElementById('gewuerzt').checked,
+                versalzen: document.getElementById('versalzen').checked,
+                warm: document.getElementById('warm').checked,
+                portion: document.getElementById('portion').checked,
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/mensa/rate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error();
+                closeModal();
+                showToast();
+            } catch {
+                btn.classList.remove('sending');
+                btn.classList.add('ready');
+                btn.textContent = 'Bewertung absenden';
+                alert('Bewertung konnte nicht gesendet werden. Bitte versuche es erneut.');
+            }
+        }
+
+        /* ── Toast ──────────────────────────────────────────────── */
+        function showToast() {
+            const t = document.getElementById('toast');
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        /* ── Periodic time update (every 60s) ──────────────────── */
+        setInterval(() => {
+            if (currentMeals.length) {
+                renderMeals(currentMeals, true);
+            }
+        }, 60000);
+
+        /* ── Helpers ─────────────────────────────────────────────── */
+        function escHtml(str) {
+            return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        /* ── Init ────────────────────────────────────────────────── */
+        setHeaderDate();
+        loadMeals();
+    </script>
+</body>
+</html>

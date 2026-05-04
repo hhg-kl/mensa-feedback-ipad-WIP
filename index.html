@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mensa">
+  <meta name="theme-color" content="#1C1917">
+
+  <title>Mensa · Heute</title>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+  <!-- ── Header ──────────────────────────────────────────────── -->
+  <header id="app-header">
+    <div class="header-left">
+      <h1 class="header-title">Mensa</h1>
+      <span class="header-date" id="header-date">Wird geladen…</span>
+    </div>
+    <div class="header-right">
+      <div id="status-dot" class="status-dot" title="Verbindungsstatus"></div>
+      <button class="refresh-btn" id="refresh-btn" aria-label="Aktualisieren">
+        <!-- SVG injected by JS -->
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        Aktualisieren
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Main content ────────────────────────────────────────── -->
+  <main id="main-content" aria-live="polite" aria-label="Speiseplan"></main>
+
+  <!-- ── Feedback sheet overlay ──────────────────────────────── -->
+  <div id="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-meal-name">
+    <div class="sheet" id="sheet">
+      <div class="sheet-handle"></div>
+
+      <div class="sheet-header">
+        <div class="sheet-title-wrap">
+          <div class="sheet-label">Feedback</div>
+          <div class="sheet-meal-name" id="sheet-meal-name">–</div>
+        </div>
+        <button class="close-btn" onclick="closeSheet()" aria-label="Schließen">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="sheet-divider"></div>
+
+      <div class="sheet-body">
+
+        <!-- Note -->
+        <div class="section-label">Note</div>
+        <div class="score-row" id="score-row"></div>
+        <div class="grade-display" id="grade-display" style="display:none">
+          <span class="grade-dot" id="grade-dot"></span>
+          <span class="grade-text" id="grade-text"></span>
+        </div>
+
+        <!-- Eigenschaften (Y/N) -->
+        <div class="section-label">Eigenschaften <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;color:var(--disabled)">(<span style="color:var(--red);font-weight:600">*</span> Pflichtfeld)</span></div>
+        <div class="yn-grid" id="yn-grid"></div>
+
+        <!-- Kommentar -->
+        <div class="comment-wrap" id="comment-wrap">
+          <div class="section-label">Kommentar <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;color:var(--disabled)">(optional)</span></div>
+          <textarea
+            id="comment-field"
+            class="comment-field"
+            rows="2"
+            maxlength="300"
+            placeholder="Was hat dir gefallen oder nicht gefallen?"
+            aria-label="Kommentar (optional)"
+          ></textarea>
+        </div>
+
+        <!-- Submit -->
+        <button class="submit-btn" id="submit-btn" disabled aria-label="Feedback absenden">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          Feedback absenden
+        </button>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Success overlay ─────────────────────────────────────── -->
+  <div id="success-overlay" aria-live="assertive" aria-label="Feedback erfolgreich gesendet">
+    <div class="success-inner">
+      <svg width="100" height="100" viewBox="0 0 110 110" fill="none">
+        <circle class="success-circle" cx="55" cy="55" r="40"
+                stroke="#15803D" stroke-width="4.5" fill="none"/>
+        <path class="success-check" d="M35 57 L50 72 L75 42"
+              stroke="#15803D" stroke-width="4.5"
+              stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      <div class="success-text">
+        <div class="success-title">Vielen Dank!</div>
+        <div class="success-sub">Dein Feedback wurde gespeichert.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Toast ───────────────────────────────────────────────── -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

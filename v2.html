@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Mensa Bewertung</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Fraunces (Display) + Outfit (UI) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Tailwind Konfiguration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Fraunces', 'serif'],
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FAF6F1',
+                        sand: '#E8DFD0',
+                        terra: '#C05A3C',
+                        'terra-dark': '#A04830',
+                        sage: '#4A6741',
+                        'sage-light': '#5F8254',
+                        bark: '#1E1108',
+                        muted: '#7A6B5D',
+                        warmgray: '#B5A99A',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* === Basis === */
+        *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html { -webkit-text-size-adjust: 100%; }
+        body { overscroll-behavior: none; }
+
+        /* === Hintergrund-Blobs === */
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.35;
+        }
+        .blob-1 {
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, #C05A3C44, transparent 70%);
+            top: -80px; right: -100px;
+            animation: blob-drift 20s ease-in-out infinite alternate;
+        }
+        .blob-2 {
+            width: 350px; height: 350px;
+            background: radial-gradient(circle, #4A674144, transparent 70%);
+            bottom: -60px; left: -80px;
+            animation: blob-drift 25s ease-in-out infinite alternate-reverse;
+        }
+        @keyframes blob-drift {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(30px, -20px) scale(1.08); }
+            100% { transform: translate(-20px, 15px) scale(0.95); }
+        }
+
+        /* === Karten-Eingangsanimation === */
+        @keyframes card-enter {
+            from { opacity: 0; transform: translateY(18px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .card-animate {
+            animation: card-enter 0.45s ease-out both;
+        }
+
+        /* === Status-Puls === */
+        @keyframes status-pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50%      { opacity: 0.5; transform: scale(0.85); }
+        }
+        .status-pulse { animation: status-pulse 2.5s ease-in-out infinite; }
+
+        /* === Lade-Skelett === */
+        @keyframes shimmer {
+            0%   { background-position: -400px 0; }
+            100% { background-position: 400px 0; }
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #E8DFD0 25%, #F0EAE0 50%, #E8DFD0 75%);
+            background-size: 800px 100%;
+            animation: shimmer 1.6s ease-in-out infinite;
+            border-radius: 8px;
+        }
+
+        /* === Note-Kreis === */
+        .grade-circle {
+            width: 68px; height: 68px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700; font-size: 1.5rem;
+            border: 3px solid #E8DFD0;
+            color: #7A6B5D;
+            background: transparent;
+            transition: all 0.25s cubic-bezier(.4,0,.2,1);
+            cursor: pointer;
+            user-select: none;
+            flex-shrink: 0;
+        }
+        .grade-circle:active { transform: scale(0.92); }
+        .grade-circle.selected {
+            border-color: transparent;
+            color: #fff;
+            transform: scale(1.1);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+
+        /* === Toggle-Pille === */
+        .toggle-pill {
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-weight: 600; font-size: 0.95rem;
+            border: 2px solid #E8DFD0;
+            color: #7A6B5D;
+            background: transparent;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            user-select: none;
+        }
+        .toggle-pill:active { transform: scale(0.95); }
+        .toggle-pill.yes-active {
+            background: #4A6741; border-color: #4A6741; color: #fff;
+        }
+        .toggle-pill.no-active {
+            background: #1E110812; border-color: #1E110830; color: #1E1108;
+        }
+
+        /* === Sheet === */
+        .sheet-open { transform: translateY(0) !important; }
+
+        /* === Erfolgs-Animation === */
+        @keyframes draw-circle {
+            to { stroke-dashoffset: 0; }
+        }
+        @keyframes draw-check {
+            to { stroke-dashoffset: 0; }
+        }
+        @keyframes fade-in-up {
+            from { opacity: 0; transform: translateY(16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .success-circle { stroke-dasharray: 251.3; stroke-dashoffset: 251.3; animation: draw-circle 0.6s ease-out 0.15s forwards; }
+        .success-check  { stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw-check 0.35s ease-out 0.65s forwards; }
+        .success-text   { opacity: 0; animation: fade-in-up 0.4s ease-out 0.9s forwards; }
+
+        /* === Toast === */
+        @keyframes toast-in {
+            from { opacity: 0; transform: translateX(40px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes toast-out {
+            from { opacity: 1; transform: translateX(0); }
+            to   { opacity: 0; transform: translateX(40px); }
+        }
+        .toast-enter { animation: toast-in 0.3s ease-out both; }
+        .toast-exit  { animation: toast-out 0.25s ease-in both; }
+
+        /* === Refresh-Drehung === */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spin { animation: spin 0.8s linear infinite; }
+
+        /* === Reduzierte Bewegung === */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* === Landscape-Anpassung === */
+        @media (orientation: landscape) {
+            .grade-circle { width: 56px; height: 56px; font-size: 1.25rem; }
+        }
+
+        /* === Scrollbar === */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #E8DFD0; border-radius: 3px; }
+    </style>
+</head>
+
+<body class="font-sans bg-cream text-bark min-h-screen overflow-x-hidden">
+
+    <!-- Hintergrund-Atmosphäre -->
+    <div aria-hidden="true" class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <!-- App-Container -->
+    <div class="relative z-10 min-h-screen flex flex-col"
+         style="padding-top: env(safe-area-inset-top, 0px);
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                padding-left: env(safe-area-inset-left, 0px);
+                padding-right: env(safe-area-inset-right, 0px);">
+
+        <!-- Header -->
+        <header class="flex items-center justify-between px-6 pt-5 pb-3">
+            <div>
+                <h1 class="font-display text-3xl font-bold tracking-tight text-bark">Mensa</h1>
+                <p id="date-display" class="text-muted text-sm mt-0.5 font-medium"></p>
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- Verbindungsstatus -->
+                <div class="flex items-center gap-2" id="status-wrapper">
+                    <div id="status-dot" class="w-2.5 h-2.5 rounded-full bg-warmgray"></div>
+                    <span id="status-text" class="text-xs text-muted font-medium hidden sm:inline">Prüfe...</span>
+                </div>
+                <!-- Aktualisieren -->
+                <button id="refresh-btn"
+                        class="w-10 h-10 rounded-xl bg-white/70 border border-sand flex items-center justify-center text-muted hover:text-bark active:scale-95 transition-all duration-200"
+                        aria-label="Aktualisieren">
+                    <i class="fas fa-arrows-rotate text-sm"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Tab-Leiste -->
+        <nav class="px-6 pb-2">
+            <div class="flex gap-1 bg-white/50 border border-sand rounded-2xl p-1.5 max-w-xs">
+                <button id="tab-today" class="tab-btn flex-1 py-2 px-4 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-bark shadow-sm" data-tab="today">
+                    Heute
+                </button>
+                <button id="tab-week" class="tab-btn flex-1 py-2 px-4 rounded-xl text-sm font-semibold transition-all duration-200 text-muted" data-tab="week">
+                    Woche
+                </button>
+            </div>
+        </nav>
+
+        <!-- Hauptinhalt -->
+        <main id="main-content" class="flex-1 overflow-y-auto px-6 pb-10">
+            <!-- Wird von JavaScript gerendert -->
+        </main>
+    </div>
+
+    <!-- Bewertungs-Sheet (Bottom Sheet) -->
+    <div id="sheet-overlay" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-label="Bewertung abgeben">
+        <div id="sheet-backdrop" class="absolute inset-0 bg-bark/25 backdrop-blur-sm"></div>
+        <div id="sheet"
+             class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl translate-y-full transition-transform duration-500 ease-[cubic-bezier(.32,.72,0,1)]"
+             style="max-height: 82vh; padding-bottom: env(safe-area-inset-bottom, 0px);">
+            <!-- Ziehgriff -->
+            <div class="flex justify-center pt-3 pb-1">
+                <div class="w-10 h-1 bg-sand rounded-full"></div>
+            </div>
+            <!-- Sheet-Inhalt (scrollbar) -->
+            <div id="sheet-content" class="overflow-y-auto px-6 pb-6" style="max-height: calc(82vh - 1.5rem);">
+                <!-- Wird von JavaScript gerendert -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Erfolgs-Overlay -->
+    <div id="success-overlay" class="fixed inset-0 z-[60] hidden flex items-center justify-center bg-bark/75 backdrop-blur-md">
+        <div class="text-center">
+            <svg width="110" height="110" viewBox="0 0 110 110" fill="none">
+                <circle class="success-circle" cx="55" cy="55" r="40" stroke="#4A6741" stroke-width="5" fill="none"/>
+                <path class="success-check" d="M35 57 L50 72 L75 42" stroke="#4A6741" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+            <div class="success-text">
+                <h2 class="font-display text-3xl font-bold text-white mt-5">Vielen Dank!</h2>
+                <p class="text-cream/60 text-base mt-2 font-light">Deine Bewertung wurde gespeichert</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast-Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[70] flex flex-col gap-3 pointer-events-none"
+         style="padding-top: env(safe-area-inset-top, 0px); padding-right: env(safe-area-inset-right, 0px);">
+    </div>
+
+
+    <script>
+    // ============================================================
+    //  KONFIGURATION – Hier die URL des eigenen Servers eintragen!
+    // ============================================================
+    const API_BASE = 'https://hhgmensatest.schulchat-rlp.de/proxy.php?path=';
+    // Beispiel: const API_BASE = 'https://mensa.example.com';
+    // Die Endpunkte werden automatisch ergänzt: /mensa/today etc.
+    // ============================================================
+
+
+    // --- Konstanten ---
+    const GRADE_COLORS = {
+        1: '#2D7D3A', 2: '#5B9E3F', 3: '#B8A431',
+        4: '#D4872C', 5: '#C05A3C', 6: '#B83B2E'
+    };
+    const GRADE_LABELS = {
+        1: 'Sehr gut', 2: 'Gut', 3: 'Befriedigend',
+        4: 'Ausreichend', 5: 'Mangelhaft', 6: 'Ungenügend'
+    };
+    const TIME_ACCENT = {
+        'mittag': 'border-l-terra', 'mittagessen': 'border-l-terra',
+        'lunch':  'border-l-terra',
+        'abend':  'border-l-sage', 'abendessen': 'border-l-sage',
+        'dinner': 'border-l-sage',
+        'frühstück': 'border-l-amber-400', 'fruehstueck': 'border-l-amber-400',
+        'breakfast': 'border-l-amber-400',
+    };
+    const TIME_BADGE = {
+        'mittag': 'bg-terra/10 text-terra', 'mittagessen': 'bg-terra/10 text-terra',
+        'lunch':  'bg-terra/10 text-terra',
+        'abend':  'bg-sage/10 text-sage', 'abendessen': 'bg-sage/10 text-sage',
+        'dinner': 'bg-sage/10 text-sage',
+        'frühstück': 'bg-amber-100 text-amber-700', 'fruehstueck': 'bg-amber-100 text-amber-700',
+        'breakfast': 'bg-amber-100 text-amber-700',
+    };
+
+    const WOCHENTAGE = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+    const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+
+    // --- Zustand ---
+    let state = {
+        activeTab: 'today',
+        todayMeals: [],
+        weekMeals: [],
+        isLoading: false,
+        isConnected: false,
+        selectedMeal: null,
+        ratingPoints: null,
+        ratingFlags: { gewuerzt: null, versalzen: null, warm: null, portion: null },
+        isSubmitting: false,
+    };
+
+
+    // --- DOM-Referenzen ---
+    const $main      = document.getElementById('main-content');
+    const $dateDisp  = document.getElementById('date-display');
+    const $statusDot = document.getElementById('status-dot');
+    const $statusTxt = document.getElementById('status-text');
+    const $refreshBtn= document.getElementById('refresh-btn');
+    const $tabToday  = document.getElementById('tab-today');
+    const $tabWeek   = document.getElementById('tab-week');
+    const $sheetOvl  = document.getElementById('sheet-overlay');
+    const $sheetBg   = document.getElementById('sheet-backdrop');
+    const $sheet     = document.getElementById('sheet');
+    const $sheetCnt  = document.getElementById('sheet-content');
+    const $successOvl= document.getElementById('success-overlay');
+    const $toastCont = document.getElementById('toast-container');
+
+
+    // --- Hilfsfunktionen ---
+    function getMealName(m) {
+        return m.name || m.title || m.meal_name || m.bezeichnung || m.speise || 'Unbekanntes Gericht';
+    }
+    function getMealDesc(m) {
+        return m.description || m.desc || m.beschreibung || m.details || '';
+    }
+    function getTimeName(m) {
+        if (m.time && m.time.name) return m.time.name;
+        if (m.time && m.time.bezeichnung) return m.time.bezeichnung;
+        return 'Unbekannt';
+    }
+    function getTimeKey(name) {
+        return (name || '').toLowerCase().trim();
+    }
+    function getTimeAccentClass(name) {
+        return TIME_ACCENT[getTimeKey(name)] || 'border-l-warmgray';
+    }
+    function getTimeBadgeClass(name) {
+        return TIME_BADGE[getTimeKey(name)] || 'bg-warmgray/20 text-muted';
+    }
+    function formatDateDE(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        return `${WOCHENTAGE[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]} ${d.getFullYear()}`;
+    }
+    function formatDateShort(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        return `${WOCHENTAGE[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`;
+    }
+    function isToday(dateStr) {
+        const t = new Date(); const d = new Date(dateStr + 'T00:00:00');
+        return t.getFullYear() === d.getFullYear() && t.getMonth() === d.getMonth() && t.getDate() === d.getDate();
+    }
+
+    // Gruppiere Mahlzeiten nach Zeitschlüssel
+    function groupByTime(meals) {
+        const groups = {};
+        meals.forEach(m => {
+            const key = getTimeName(m);
+            if (!groups[key]) groups[key] = [];
+            groups[key].push(m);
+        });
+        return groups;
+    }
+    // Gruppiere nach Datum, dann nach Zeit
+    function groupByDateThenTime(meals) {
+        const sorted = [...meals].sort((a, b) => a.date.localeCompare(b.date));
+        const dateMap = {};
+        sorted.forEach(m => {
+            if (!dateMap[m.date]) dateMap[m.date] = {};
+            const tk = getTimeName(m);
+            if (!dateMap[m.date][tk]) dateMap[m.date][tk] = [];
+            dateMap[m.date][tk].push(m);
+        });
+        return dateMap;
+    }
+
+
+    // --- API-Funktionen ---
+    async function apiFetch(path) {
+        const url = `${API_BASE}${path}`;
+        const resp = await fetch(url, {
+            headers: { 'Accept': 'application/json' },
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return resp.json();
+    }
+
+    async function apiPost(path, body) {
+        const url = `${API_BASE}${path}`;
+        const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        if (!resp.ok) {
+            let msg = `HTTP ${resp.status}`;
+            try { const j = await resp.json(); msg = j.message || j.error || msg; } catch(_){}
+            throw new Error(msg);
+        }
+        return resp.json();
+    }
+
+    async function checkStatus() {
+        try {
+            await apiFetch('/status');
+            setConnected(true);
+        } catch (_) {
+            setConnected(false);
+        }
+    }
+
+    async function fetchToday() {
+        state.isLoading = true;
+        renderContent();
+        try {
+            state.todayMeals = await apiFetch('/mensa/today');
+            setConnected(true);
+        } catch (e) {
+            setConnected(false);
+            showToast('Fehler beim Laden: ' + e.message, 'error');
+        }
+        state.isLoading = false;
+        renderContent();
+    }
+
+    async function fetchWeek() {
+        state.isLoading = true;
+        renderContent();
+        try {
+            const all = await apiFetch('/mensa');
+            // Nur die nächsten 7 Tage anzeigen
+            const today = new Date();
+            const weekDates = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(today);
+                d.setDate(d.getDate() + i);
+                weekDates.push(d.toISOString().split('T')[0]);
+            }
+            state.weekMeals = all.filter(m => weekDates.includes(m.date));
+            setConnected(true);
+        } catch (e) {
+            setConnected(false);
+            showToast('Fehler beim Laden: ' + e.message, 'error');
+        }
+        state.isLoading = false;
+        renderContent();
+    }
+
+    async function submitRating() {
+        if (state.isSubmitting || !state.ratingPoints || !state.selectedMeal) return;
+        state.isSubmitting = true;
+        renderSheetContent();
+
+        const body = {
+            meal_id: state.selectedMeal.id,
+            points: state.ratingPoints,
+        };
+        // Nur gesetzte Flags mitsenden (nullable)
+        ['gewuerzt','versalzen','warm','portion'].forEach(key => {
+            if (state.ratingFlags[key] !== null) body[key] = state.ratingFlags[key];
+        });
+
+        try {
+            await apiPost('/mensa/rating', body);
+            state.isSubmitting = false;
+            closeSheet();
+            showSuccessOverlay();
+        } catch (e) {
+            state.isSubmitting = false;
+            renderSheetContent();
+            showToast('Fehler: ' + e.message, 'error');
+        }
+    }
+
+
+    // --- Status-Anzeige ---
+    function setConnected(ok) {
+        state.isConnected = ok;
+        if (ok) {
+            $statusDot.className = 'w-2.5 h-2.5 rounded-full bg-sage status-pulse';
+            $statusTxt.textContent = 'Verbunden';
+            $statusTxt.className = 'text-xs text-sage font-medium hidden sm:inline';
+        } else {
+            $statusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+            $statusTxt.textContent = 'Getrennt';
+            $statusTxt.className = 'text-xs text-red-500 font-medium hidden sm:inline';
+        }
+    }
+
+
+    // --- Rendering ---
+    function renderContent() {
+        const meals = state.activeTab === 'today' ? state.todayMeals : state.weekMeals;
+
+        if (state.isLoading) {
+            $main.innerHTML = renderSkeletons();
+            return;
+        }
+        if (!state.isConnected && meals.length === 0) {
+            $main.innerHTML = renderErrorState('Keine Verbindung zum Server', 'Prüfe die API-URL und deine Internetverbindung.');
+            return;
+        }
+        if (meals.length === 0) {
+            const msg = state.activeTab === 'today'
+                ? 'Heute stehen leider keine Gerichte auf dem Speiseplan.'
+                : 'In dieser Woche sind keine Gerichte eingetragen.';
+            $main.innerHTML = renderEmptyState(msg);
+            return;
+        }
+
+        if (state.activeTab === 'today') {
+            $main.innerHTML = renderTodayView(meals);
+        } else {
+            $main.innerHTML = renderWeekView(meals);
+        }
+        // Einzugsanimation
+        $main.querySelectorAll('.card-animate').forEach((el, i) => {
+            el.style.animationDelay = `${i * 70}ms`;
+        });
+    }
+
+    function renderSkeletons() {
+        let html = '<div class="max-w-2xl mx-auto space-y-4 pt-4">';
+        for (let i = 0; i < 3; i++) {
+            html += `
+                <div class="bg-white rounded-2xl p-5 border border-sand/60">
+                    <div class="skeleton h-5 w-20 mb-4"></div>
+                    <div class="skeleton h-7 w-3/4 mb-2"></div>
+                    <div class="skeleton h-4 w-1/2 mb-4"></div>
+                    <div class="flex justify-end"><div class="skeleton h-11 w-32 rounded-xl"></div></div>
+                </div>`;
+        }
+        html += '</div>';
+        return html;
+    }
+
+    function renderEmptyState(msg) {
+        return `
+            <div class="flex flex-col items-center justify-center py-20 text-center max-w-sm mx-auto">
+                <div class="w-20 h-20 rounded-full bg-sand/50 flex items-center justify-center mb-5">
+                    <i class="fas fa-utensils text-3xl text-warmgray"></i>
+                </div>
+                <h2 class="font-display text-xl font-semibold text-bark mb-2">Nichts gefunden</h2>
+                <p class="text-muted text-sm leading-relaxed">${msg}</p>
+            </div>`;
+    }
+
+    function renderErrorState(title, msg) {
+        return `
+            <div class="flex flex-col items-center justify-center py-20 text-center max-w-sm mx-auto">
+                <div class="w-20 h-20 rounded-full bg-red-50 flex items-center justify-center mb-5">
+                    <i class="fas fa-circle-exclamation text-3xl text-red-400"></i>
+                </div>
+                <h2 class="font-display text-xl font-semibold text-bark mb-2">${title}</h2>
+                <p class="text-muted text-sm leading-relaxed mb-6">${msg}</p>
+                <button onclick="handleRefresh()" class="bg-terra text-white font-semibold px-6 py-3 rounded-xl active:scale-95 transition-transform">
+                    Erneut versuchen
+                </button>
+            </div>`;
+    }
+
+    function renderMealCard(meal, index) {
+        const name = getMealName(meal);
+        const desc = getMealDesc(meal);
+        const timeName = getTimeName(meal);
+        const accentClass = getTimeAccentClass(timeName);
+        const badgeClass = getTimeBadgeClass(timeName);
+
+        return `
+            <article class="card-animate bg-white rounded-2xl border-l-[4px] ${accentClass} border border-sand/60 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
+                <div class="p-5">
+                    <span class="inline-block text-xs font-semibold px-3 py-1 rounded-full ${badgeClass} mb-3">${timeName}</span>
+                    <h3 class="font-display text-xl font-semibold text-bark leading-snug mb-1">${escHtml(name)}</h3>
+                    ${desc ? `<p class="text-muted text-sm leading-relaxed mb-4">${escHtml(desc)}</p>` : '<div class="mb-4"></div>'}
+                    <div class="flex justify-end">
+                        <button onclick="openSheet(${escAttr(JSON.stringify(meal))})"
+                                class="bg-terra hover:bg-terra-dark text-white font-semibold text-sm px-6 py-3 rounded-xl active:scale-95 transition-all duration-200 flex items-center gap-2">
+                            <i class="fas fa-star text-xs"></i>
+                            Bewerten
+                        </button>
+                    </div>
+                </div>
+            </article>`;
+    }
+
+    function renderTodayView(meals) {
+        const groups = groupByTime(meals);
+        let html = '<div class="max-w-2xl mx-auto space-y-4 pt-4">';
+
+        Object.entries(groups).forEach(([timeName, timeMeals]) => {
+            timeMeals.forEach((meal, i) => {
+                html += renderMealCard(meal, i);
+            });
+        });
+
+        html += '</div>';
+        return html;
+    }
+
+    function renderWeekView(meals) {
+        const dateGroups = groupByDateThenTime(meals);
+        let html = '<div class="max-w-2xl mx-auto pt-4 space-y-6">';
+        let cardIdx = 0;
+
+        Object.entries(dateGroups).forEach(([dateStr, timeGroups]) => {
+            const todayClass = isToday(dateStr) ? 'text-terra font-bold' : 'text-bark font-semibold';
+            const todayBadge = isToday(dateStr) ? '<span class="ml-2 text-xs font-bold bg-terra/10 text-terra px-2 py-0.5 rounded-full">Heute</span>' : '';
+
+            html += `
+                <div>
+                    <h2 class="font-display text-lg ${todayClass} mb-3 px-1">
+                        ${formatDateShort(dateStr)}${todayBadge}
+                    </h2>
+                    <div class="space-y-3">`;
+
+            Object.values(timeGroups).forEach(tMeals => {
+                tMeals.forEach(meal => {
+                    html += renderMealCard(meal, cardIdx++);
+                });
+            });
+
+            html += '</div></div>';
+        });
+
+        html += '</div>';
+        return html;
+    }
+
+    // --- Sheet ---
+    function renderSheetContent() {
+        if (!state.selectedMeal) return;
+        const meal = state.selectedMeal;
+        const name = getMealName(meal);
+
+        // Noten-Kreise
+        let circlesHtml = '';
+        for (let i = 1; i <= 6; i++) {
+            const sel = state.ratingPoints === i ? 'selected' : '';
+            const style = state.ratingPoints === i ? `background:${GRADE_COLORS[i]}; border-color:transparent; color:#fff; transform:scale(1.1); box-shadow:0 4px 20px ${GRADE_COLORS[i]}44;` : '';
+            circlesHtml += `
+                <div class="flex flex-col items-center gap-1.5">
+                    <button class="grade-circle ${sel}" style="${style}"
+                            onclick="selectPoint(${i})" aria-label="Note ${i}: ${GRADE_LABELS[i]}">${i}</button>
+                    <span class="text-[10px] font-medium leading-tight text-center ${state.ratingPoints === i ? 'text-bark' : 'text-warmgray'}" style="max-width:60px;">${GRADE_LABELS[i]}</span>
+                </div>`;
+        }
+
+        // Toggle-Reihen
+        const flags = [
+            { key: 'gewuerzt',  label: 'Gut gewürzt?' },
+            { key: 'versalzen', label: 'Zu salzig?' },
+            { key: 'warm',      label: 'Warm gehalten?' },
+            { key: 'portion',   label: 'Portion angemessen?' },
+        ];
+        let togglesHtml = '';
+        flags.forEach(f => {
+            const val = state.ratingFlags[f.key];
+            const yesCls = val === true  ? 'yes-active' : '';
+            const noCls  = val === false ? 'no-active'  : '';
+            togglesHtml += `
+                <div class="flex items-center justify-between py-2">
+                    <span class="text-sm font-medium text-bark">${f.label}</span>
+                    <div class="flex gap-2">
+                        <button class="toggle-pill ${yesCls}" onclick="toggleFlag('${f.key}', true)">Ja</button>
+                        <button class="toggle-pill ${noCls}" onclick="toggleFlag('${f.key}', false)">Nein</button>
+                    </div>
+                </div>`;
+        });
+
+        // Submit-Button
+        const canSubmit = state.ratingPoints !== null && !state.isSubmitting;
+        const btnHtml = state.isSubmitting
+            ? `<button disabled class="w-full py-4 rounded-2xl bg-warmgray/30 text-warmgray font-semibold flex items-center justify-center gap-2">
+                <i class="fas fa-circle-notch spin"></i> Wird gesendet...
+               </button>`
+            : `<button onclick="submitRating()" ${canSubmit ? '' : 'disabled'}
+                    class="w-full py-4 rounded-2xl font-semibold text-base transition-all duration-200 flex items-center justify-center gap-2
+                    ${canSubmit ? 'bg-terra text-white active:scale-[0.98] hover:bg-terra-dark shadow-lg shadow-terra/20' : 'bg-sand/50 text-warmgray cursor-not-allowed'}">
+                Bewertung abgeben
+               </button>`;
+
+        $sheetCnt.innerHTML = `
+            <div class="pb-2">
+                <h2 class="font-display text-2xl font-bold text-bark mb-1 leading-tight">${escHtml(name)}</h2>
+                <p class="text-muted text-sm mb-6">Wie war das Essen?</p>
+
+                <!-- Noten-Auswahl -->
+                <div class="mb-8">
+                    <p class="text-xs font-semibold text-warmgray uppercase tracking-wider mb-4">Note</p>
+                    <div class="flex justify-between gap-2">
+                        ${circlesHtml}
+                    </div>
+                </div>
+
+                <!-- Trennlinie -->
+                <div class="border-t border-sand my-2"></div>
+
+                <!-- Detail-Toggles -->
+                <div class="mb-6">
+                    <p class="text-xs font-semibold text-warmgray uppercase tracking-wider mb-3">Details <span class="font-normal normal-case tracking-normal">(optional)</span></p>
+                    ${togglesHtml}
+                </div>
+
+                <!-- Absenden -->
+                ${btnHtml}
+            </div>`;
+    }
+
+    function openSheet(meal) {
+        // meal kann ein String (serialisiertes JSON) oder ein Objekt sein
+        if (typeof meal === 'string') {
+            try { meal = JSON.parse(meal); } catch(_) { return; }
+        }
+        state.selectedMeal = meal;
+        state.ratingPoints = null;
+        state.ratingFlags = { gewuerzt: null, versalzen: null, warm: null, portion: null };
+
+        renderSheetContent();
+
+        $sheetOvl.classList.remove('hidden');
+        // Kleinen Delay für den Transition-Trigger
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                $sheet.classList.add('sheet-open');
+            });
+        });
+    }
+
+    function closeSheet() {
+        $sheet.classList.remove('sheet-open');
+        setTimeout(() => {
+            $sheetOvl.classList.add('hidden');
+            state.selectedMeal = null;
+        }, 500);
+    }
+
+    function selectPoint(p) {
+        state.ratingPoints = (state.ratingPoints === p) ? null : p;
+        renderSheetContent();
+    }
+
+    function toggleFlag(key, val) {
+        // Wenn bereits derselbe Wert → zurück auf null (deselektieren)
+        state.ratingFlags[key] = (state.ratingFlags[key] === val) ? null : val;
+        renderSheetContent();
+    }
+
+
+    // --- Erfolgs-Overlay ---
+    function showSuccessOverlay() {
+        $successOvl.classList.remove('hidden');
+        // SVG-Animationen neu starten
+        const circle = $successOvl.querySelector('.success-circle');
+        const check  = $successOvl.querySelector('.success-check');
+        const texts  = $successOvl.querySelectorAll('.success-text');
+        if (circle) { circle.style.animation = 'none'; circle.offsetHeight; circle.style.animation = ''; }
+        if (check)  { check.style.animation  = 'none'; check.offsetHeight;  check.style.animation  = ''; }
+        texts.forEach(t => { t.style.animation = 'none'; t.offsetHeight; t.style.animation = ''; });
+
+        setTimeout(() => {
+            $successOvl.classList.add('hidden');
+        }, 2800);
+    }
+
+
+    // --- Toast ---
+    function showToast(message, type = 'info') {
+        const colors = {
+            error:   'bg-red-600 text-white',
+            success: 'bg-sage text-white',
+            info:    'bg-bark text-cream',
+        };
+        const icons = {
+            error:   'fa-circle-exclamation',
+            success: 'fa-circle-check',
+            info:    'fa-circle-info',
+        };
+        const el = document.createElement('div');
+        el.className = `toast-enter pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
+        el.innerHTML = `<i class="fas ${icons[type] || icons.info}"></i><span>${escHtml(message)}</span>`;
+        $toastCont.appendChild(el);
+
+        setTimeout(() => {
+            el.classList.remove('toast-enter');
+            el.classList.add('toast-exit');
+            setTimeout(() => el.remove(), 300);
+        }, 4000);
+    }
+
+
+    // --- Escape-Hilfen ---
+    function escHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+    function escAttr(str) {
+        return str.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+
+    // --- Event-Listener ---
+    $refreshBtn.addEventListener('click', handleRefresh);
+
+    function handleRefresh() {
+        const icon = $refreshBtn.querySelector('i');
+        icon.classList.add('spin');
+        setTimeout(() => icon.classList.remove('spin'), 800);
+
+        if (state.activeTab === 'today') fetchToday();
+        else fetchWeek();
+    }
+
+    $tabToday.addEventListener('click', () => switchTab('today'));
+    $tabWeek.addEventListener('click', () => switchTab('week'));
+
+    function switchTab(tab) {
+        if (state.activeTab === tab) return;
+        state.activeTab = tab;
+
+        // Tab-Styling
+        if (tab === 'today') {
+            $tabToday.className = 'tab-btn flex-1 py-2 px-4 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-bark shadow-sm';
+            $tabWeek.className  = 'tab-btn flex-1 py-2 px-4 rounded-xl text-sm font-semibold transition-all duration-200 text-muted';
+        } else {
+            $tabWeek.className  = 'tab-btn flex-1 py-2 px-4 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-bark shadow-sm';
+            $tabToday.className = 'tab-btn flex-1 py-2 px-4 rounded-xl text-sm font-semibold transition-all duration-200 text-muted';
+        }
+
+        if (tab === 'today' && state.todayMeals.length === 0) fetchToday();
+        else if (tab === 'week' && state.weekMeals.length === 0) fetchWeek();
+        else renderContent();
+    }
+
+    // Sheet schließen bei Hintergrund-Klick
+    $sheetBg.addEventListener('click', closeSheet);
+
+    // Keyboard: Escape schließt Sheet
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !$sheetOvl.classList.contains('hidden')) {
+            closeSheet();
+        }
+    });
+
+
+    // --- Initialisierung ---
+    function init() {
+        // Datum anzeigen
+        const now = new Date();
+        $dateDisp.textContent = `${WOCHENTAGE[now.getDay()]}, ${now.getDate()}. ${MONATE[now.getMonth()]} ${now.getFullYear()}`;
+
+        // Daten laden
+        fetchToday();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
