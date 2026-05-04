@@ -353,6 +353,7 @@ function renderYNGrid() {
 function toggleFlag(key, val) {
   flags[key] = (flags[key] === val) ? null : val;
   renderYNGrid();
+  updateSubmitBtn();
 }
 
 /* ── Score selection ────────────────────────────────────────── */
